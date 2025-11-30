@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Patient,
   Infirmary,
@@ -30,11 +31,13 @@ import {
 import { translations, Language, TranslationKey } from './translations';
 
 const Dashboard: React.FC = () => {
+  const location = useLocation();
   const [language, setLanguage] = useState<Language>('fr');
   const [patients, setPatients] = useState<Patient[]>(mockPatients);
   const [infirmaries] = useState<Infirmary[]>(mockInfirmaries);
-  const [nurses] = useState<Nurse[]>(mockNurses);
-  const [activeTab, setActiveTab] = useState<'patients' | 'infirmaries' | 'nurses' | 'interventions' | 'appointments' | 'requests' | 'notifications' | 'inventory' | 'billing' | 'analytics'>('patients');
+  const [nurses, setNurses] = useState<Nurse[]>(mockNurses);
+  const [activeTab, setActiveTab] = useState<'patients' | 'infirmaries' | 'nurses' | 'interventions' | 'appointments' | 'requests' | 'notifications' | 'inventory' | 'billing' | 'analytics' | 'account'>('patients');
+  const [userType, setUserType] = useState<'admin' | 'infirmary' | 'nurse'>('admin');
   const [interventions, setInterventions] = useState<Intervention[]>(mockInterventions);
   const [appointments, setAppointments] = useState<Appointment[]>(mockAppointments);
   const [notifications, setNotifications] = useState<Notification[]>(mockNotifications);
@@ -58,6 +61,18 @@ const Dashboard: React.FC = () => {
   const [interventionRequests, setInterventionRequests] = useState<InterventionRequest[]>(mockInterventionRequests);
   const [editingRequest, setEditingRequest] = useState<InterventionRequest | null>(null);
   const [showRequestModal, setShowRequestModal] = useState(false);
+  const [editingNurse, setEditingNurse] = useState<Nurse | null>(null);
+  const [newNurse, setNewNurse] = useState<Partial<Nurse>>({});
+  const [showNurseModal, setShowNurseModal] = useState(false);
+  const [activeInfirmaryTab, setActiveInfirmaryTab] = useState<'overview' | 'nurses' | 'requests' | 'interventions' | 'completed' | 'account'>('overview');
+  const [infirmaryInfo, setInfirmaryInfo] = useState({
+    name: 'Infirmerie Centrale',
+    location: 'Tunis, Tunisie',
+    phone: '+216 71 123 456',
+    email: 'contact@infirmerie.tn',
+    capacity: 50,
+    description: 'Plateforme de soins infirmiers à domicile en Tunisie. Connectant patients et professionnels de santé pour des soins de qualité.'
+  });
 
   const t = (key: TranslationKey) => translations[language][key];
 
@@ -176,9 +191,55 @@ const Dashboard: React.FC = () => {
     ));
   };
 
+  const handleAddNurse = () => {
+    if (newNurse.name && newNurse.specialization && newNurse.phone && newNurse.email) {
+      const nurse: Nurse = {
+        id: Math.max(...nurses.map(n => n.id)) + 1,
+        name: newNurse.name,
+        specialization: newNurse.specialization,
+        infirmaryId: 1, // Assuming current infirmary ID
+        phone: newNurse.phone,
+        email: newNurse.email,
+        status: newNurse.status || 'available',
+        rating: newNurse.rating || 5.0,
+        certifications: newNurse.certifications || []
+      };
+      setNurses([...nurses, nurse]);
+      setNewNurse({});
+      setShowNurseModal(false);
+    }
+  };
+
+  const handleEditNurse = (nurse: Nurse) => {
+    setEditingNurse(nurse);
+    setNewNurse(nurse);
+    setShowNurseModal(true);
+  };
+
+  const handleUpdateNurse = () => {
+    if (editingNurse && newNurse.name && newNurse.specialization && newNurse.phone && newNurse.email) {
+      setNurses(nurses.map(n => n.id === editingNurse.id ? { ...n, ...newNurse } as Nurse : n));
+      setEditingNurse(null);
+      setNewNurse({});
+      setShowNurseModal(false);
+    }
+  };
+
+  const handleDeleteNurse = (id: number) => {
+    if (window.confirm('Êtes-vous sûr de vouloir supprimer cet infirmier ?')) {
+      setNurses(nurses.filter(n => n.id !== id));
+    }
+  };
+
   const getPatientName = (patientId: number) => {
     const patient = patients.find(p => p.id === patientId);
     return patient ? patient.name : 'Unknown';
+  };
+
+  const handleSaveInfirmaryInfo = () => {
+    // Ici vous pouvez ajouter la logique pour sauvegarder les informations
+    // Par exemple, faire un appel API ou mettre à jour le state global
+    alert('Informations sauvegardées avec succès !');
   };
 
   const getPriorityColor = (priority: string) => {
@@ -202,6 +263,955 @@ const Dashboard: React.FC = () => {
       default: return '#757575';
     }
   };
+
+  // Set userType based on the current URL path
+  useEffect(() => {
+    if (location.pathname === '/dashboard/infirmary') {
+      setUserType('infirmary');
+    } else if (location.pathname === '/dashboard/nurse') {
+      setUserType('nurse');
+    } else {
+      // Default to admin for /dashboard
+      setUserType('admin');
+    }
+  }, [location.pathname]);
+
+  // Get nurses for this infirmary (assuming infirmary ID 1 for demo)
+  const infirmaryNurses = nurses.filter(nurse => nurse.infirmaryId === 1);
+  const infirmaryInterventions = interventions.filter(intervention =>
+    infirmaryNurses.some(nurse => nurse.id === intervention.nurseId)
+  );
+  const completedInterventions = infirmaryInterventions.filter(intervention => intervention.status === 'completed');
+  const infirmaryRequests = interventionRequests.filter(request =>
+    companies.find(c => c.id === request.companyId)?.name === 'Infirmerie Centrale' // Assuming this infirmary
+  );
+
+  if (userType === 'infirmary' || userType === 'nurse' || userType === 'admin') {
+    return (
+      <div style={{ backgroundColor: '#FAF8F1', minHeight: '100vh', color: '#34656D', display: 'flex' }}>
+        {/* Sidebar Menu */}
+        <div style={{
+          width: '280px',
+          backgroundColor: '#34656D',
+          minHeight: '100vh',
+          padding: '20px',
+          boxShadow: '2px 0 5px rgba(0,0,0,0.1)'
+        }}>
+          <h2 style={{ color: '#FAEAB1', marginBottom: '30px', textAlign: 'center', fontSize: '20px' }}>
+            🏥 Menu Infirmerie
+          </h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <button
+              onClick={() => setActiveInfirmaryTab('overview')}
+              style={{
+                padding: '15px 20px',
+                backgroundColor: activeInfirmaryTab === 'overview' ? '#FAEAB1' : 'transparent',
+                color: activeInfirmaryTab === 'overview' ? '#34656D' : '#FAEAB1',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                textAlign: 'left',
+                fontSize: '16px',
+                fontWeight: '500',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                transition: 'all 0.3s ease'
+              }}
+            >
+              📊 Vue d'ensemble
+            </button>
+            <button
+              onClick={() => setActiveInfirmaryTab('nurses')}
+              style={{
+                padding: '15px 20px',
+                backgroundColor: activeInfirmaryTab === 'nurses' ? '#FAEAB1' : 'transparent',
+                color: activeInfirmaryTab === 'nurses' ? '#34656D' : '#FAEAB1',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                textAlign: 'left',
+                fontSize: '16px',
+                fontWeight: '500',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                transition: 'all 0.3s ease'
+              }}
+            >
+              👩‍⚕️ Infirmiers
+              <span style={{
+                backgroundColor: '#f44336',
+                color: 'white',
+                borderRadius: '50%',
+                width: '24px',
+                height: '24px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '12px',
+                fontWeight: 'bold'
+              }}>
+                {infirmaryNurses.length}
+              </span>
+            </button>
+            <button
+              onClick={() => setActiveInfirmaryTab('requests')}
+              style={{
+                padding: '15px 20px',
+                backgroundColor: activeInfirmaryTab === 'requests' ? '#FAEAB1' : 'transparent',
+                color: activeInfirmaryTab === 'requests' ? '#34656D' : '#FAEAB1',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                textAlign: 'left',
+                fontSize: '16px',
+                fontWeight: '500',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                transition: 'all 0.3s ease'
+              }}
+            >
+              📋 Demandes
+              {infirmaryRequests.filter(r => r.status === 'pending').length > 0 && (
+                <span style={{
+                  backgroundColor: '#ff9800',
+                  color: 'white',
+                  borderRadius: '50%',
+                  width: '24px',
+                  height: '24px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '12px',
+                  fontWeight: 'bold'
+                }}>
+                  {infirmaryRequests.filter(r => r.status === 'pending').length}
+                </span>
+              )}
+            </button>
+            <button
+              onClick={() => setActiveInfirmaryTab('interventions')}
+              style={{
+                padding: '15px 20px',
+                backgroundColor: activeInfirmaryTab === 'interventions' ? '#FAEAB1' : 'transparent',
+                color: activeInfirmaryTab === 'interventions' ? '#34656D' : '#FAEAB1',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                textAlign: 'left',
+                fontSize: '16px',
+                fontWeight: '500',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                transition: 'all 0.3s ease'
+              }}
+            >
+              💉 Interventions
+              <span style={{
+                backgroundColor: '#2196f3',
+                color: 'white',
+                borderRadius: '50%',
+                width: '24px',
+                height: '24px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '12px',
+                fontWeight: 'bold'
+              }}>
+                {infirmaryInterventions.filter(i => i.status !== 'completed').length}
+              </span>
+            </button>
+            <button
+              onClick={() => setActiveInfirmaryTab('completed')}
+              style={{
+                padding: '15px 20px',
+                backgroundColor: activeInfirmaryTab === 'completed' ? '#FAEAB1' : 'transparent',
+                color: activeInfirmaryTab === 'completed' ? '#34656D' : '#FAEAB1',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                textAlign: 'left',
+                fontSize: '16px',
+                fontWeight: '500',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                transition: 'all 0.3s ease'
+              }}
+            >
+              ✅ Terminées
+              <span style={{
+                backgroundColor: '#4caf50',
+                color: 'white',
+                borderRadius: '50%',
+                width: '24px',
+                height: '24px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '12px',
+                fontWeight: 'bold'
+              }}>
+                {completedInterventions.length}
+              </span>
+            </button>
+            <button
+              onClick={() => setActiveInfirmaryTab('account')}
+              style={{
+                padding: '15px 20px',
+                backgroundColor: activeInfirmaryTab === 'account' ? '#FAEAB1' : 'transparent',
+                color: activeInfirmaryTab === 'account' ? '#34656D' : '#FAEAB1',
+                border: 'none',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                textAlign: 'left',
+                fontSize: '16px',
+                fontWeight: '500',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                transition: 'all 0.3s ease'
+              }}
+            >
+              ⚙️ Modifier les infos du compte
+            </button>
+          </div>
+        </div>
+
+        {/* Main Content */}
+        <div style={{ flex: 1 }}>
+          {/* Navbar */}
+          <div style={{
+            backgroundColor: '#34656D',
+            padding: '15px 20px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+          }}>
+            <h1 style={{ color: '#FAEAB1', margin: 0, fontSize: '24px' }}>
+              {activeInfirmaryTab === 'overview' && '🏥 Vue d\'ensemble'}
+              {activeInfirmaryTab === 'nurses' && '👩‍⚕️ Gestion des Infirmiers'}
+              {activeInfirmaryTab === 'requests' && '📋 Demandes d\'Intervention'}
+              {activeInfirmaryTab === 'interventions' && '💉 Interventions en Cours'}
+              {activeInfirmaryTab === 'completed' && '✅ Interventions Terminées'}
+              {activeInfirmaryTab === 'account' && '⚙️ Modifier les infos du compte'}
+            </h1>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span style={{ color: '#FAEAB1', fontSize: '16px' }}>👤 Infirmerie Centrale</span>
+              <button
+                onClick={() => window.location.href = '/'}
+                style={{
+                  padding: '8px 12px',
+                  backgroundColor: '#FAEAB1',
+                  color: '#34656D',
+                  border: 'none',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  fontSize: '14px'
+                }}
+              >
+                Déconnexion
+              </button>
+            </div>
+          </div>
+
+          {/* Content Area */}
+          <div style={{ padding: '20px' }}>
+            {activeInfirmaryTab === 'overview' && (
+              <div>
+                <h2 style={{ color: '#34656D', marginBottom: '20px' }}>Tableau de Bord - Vue d'ensemble</h2>
+
+                {/* Overview Cards */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '20px', marginBottom: '30px' }}>
+                  <div style={{ backgroundColor: '#e8f5e8', padding: '25px', borderRadius: '12px', textAlign: 'center', border: '2px solid #4caf50' }}>
+                    <div style={{ fontSize: '48px', marginBottom: '10px' }}>👩‍⚕️</div>
+                    <h3 style={{ margin: '0 0 10px 0', color: '#2e7d32', fontSize: '18px' }}>Infirmiers Actifs</h3>
+                    <span style={{ fontSize: '36px', fontWeight: 'bold', color: '#2e7d32' }}>{infirmaryNurses.length}</span>
+                    <p style={{ margin: '10px 0 0 0', color: '#666', fontSize: '14px' }}>Infirmiers sous votre gestion</p>
+                  </div>
+                  <div style={{ backgroundColor: '#e3f2fd', padding: '25px', borderRadius: '12px', textAlign: 'center', border: '2px solid #2196f3' }}>
+                    <div style={{ fontSize: '48px', marginBottom: '10px' }}>📋</div>
+                    <h3 style={{ margin: '0 0 10px 0', color: '#1976d2', fontSize: '18px' }}>Demandes en Attente</h3>
+                    <span style={{ fontSize: '36px', fontWeight: 'bold', color: '#1976d2' }}>{infirmaryRequests.filter(r => r.status === 'pending').length}</span>
+                    <p style={{ margin: '10px 0 0 0', color: '#666', fontSize: '14px' }}>Demandes à traiter</p>
+                  </div>
+                  <div style={{ backgroundColor: '#fff3e0', padding: '25px', borderRadius: '12px', textAlign: 'center', border: '2px solid #ff9800' }}>
+                    <div style={{ fontSize: '48px', marginBottom: '10px' }}>💉</div>
+                    <h3 style={{ margin: '0 0 10px 0', color: '#f57c00', fontSize: '18px' }}>Interventions Actives</h3>
+                    <span style={{ fontSize: '36px', fontWeight: 'bold', color: '#f57c00' }}>{infirmaryInterventions.filter(i => i.status !== 'completed').length}</span>
+                    <p style={{ margin: '10px 0 0 0', color: '#666', fontSize: '14px' }}>Interventions en cours</p>
+                  </div>
+                  <div style={{ backgroundColor: '#f3e5f5', padding: '25px', borderRadius: '12px', textAlign: 'center', border: '2px solid #9c27b0' }}>
+                    <div style={{ fontSize: '48px', marginBottom: '10px' }}>✅</div>
+                    <h3 style={{ margin: '0 0 10px 0', color: '#7b1fa2', fontSize: '18px' }}>Interventions Terminées</h3>
+                    <span style={{ fontSize: '36px', fontWeight: 'bold', color: '#7b1fa2' }}>{completedInterventions.length}</span>
+                    <p style={{ margin: '10px 0 0 0', color: '#666', fontSize: '14px' }}>Ce mois-ci</p>
+                  </div>
+                </div>
+
+                {/* Quick Actions */}
+                <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '8px', border: '1px solid #FAEAB1' }}>
+                  <h3 style={{ color: '#34656D', marginBottom: '15px' }}>Actions Rapides</h3>
+                  <div style={{ display: 'flex', gap: '15px', flexWrap: 'wrap' }}>
+                    <button
+                      onClick={() => setActiveInfirmaryTab('nurses')}
+                      style={{
+                        padding: '12px 20px',
+                        backgroundColor: '#34656D',
+                        color: '#FAEAB1',
+                        border: 'none',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                        fontSize: '14px',
+                        fontWeight: 'bold',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px'
+                      }}
+                    >
+                      👩‍⚕️ Gérer Infirmiers
+                    </button>
+                    <button
+                      onClick={() => setActiveInfirmaryTab('requests')}
+                      style={{
+                        padding: '12px 20px',
+                        backgroundColor: '#ff9800',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                        fontSize: '14px',
+                        fontWeight: 'bold',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px'
+                      }}
+                    >
+                      📋 Voir Demandes
+                    </button>
+                    <button
+                      onClick={() => setActiveInfirmaryTab('interventions')}
+                      style={{
+                        padding: '12px 20px',
+                        backgroundColor: '#2196f3',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                        fontSize: '14px',
+                        fontWeight: 'bold',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px'
+                      }}
+                    >
+                      💉 Suivre Interventions
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeInfirmaryTab === 'nurses' && (
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                  <h2 style={{ color: '#34656D', margin: 0 }}>👩‍⚕️ Gestion des Infirmiers</h2>
+                  <button
+                    onClick={() => {
+                      setEditingNurse(null);
+                      setNewNurse({});
+                      setShowNurseModal(true);
+                    }}
+                    style={{
+                      backgroundColor: '#34656D',
+                      color: '#FAEAB1',
+                      border: 'none',
+                      borderRadius: '8px',
+                      padding: '12px 24px',
+                      cursor: 'pointer',
+                      fontSize: '16px',
+                      fontWeight: 'bold',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px'
+                    }}
+                  >
+                    ➕ Ajouter Infirmier
+                  </button>
+                </div>
+
+                <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '8px', border: '1px solid #FAEAB1' }}>
+                  <div style={{ maxHeight: '600px', overflowY: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', color: '#34656D' }}>
+                      <thead>
+                        <tr style={{ backgroundColor: '#f9f9f9' }}>
+                          <th style={{ padding: '15px', textAlign: 'left', borderBottom: '2px solid #FAEAB1', fontWeight: 'bold' }}>Nom</th>
+                          <th style={{ padding: '15px', textAlign: 'left', borderBottom: '2px solid #FAEAB1', fontWeight: 'bold' }}>Spécialisation</th>
+                          <th style={{ padding: '15px', textAlign: 'left', borderBottom: '2px solid #FAEAB1', fontWeight: 'bold' }}>Téléphone</th>
+                          <th style={{ padding: '15px', textAlign: 'left', borderBottom: '2px solid #FAEAB1', fontWeight: 'bold' }}>Statut</th>
+                          <th style={{ padding: '15px', textAlign: 'left', borderBottom: '2px solid #FAEAB1', fontWeight: 'bold' }}>Évaluation</th>
+                          <th style={{ padding: '15px', textAlign: 'left', borderBottom: '2px solid #FAEAB1', fontWeight: 'bold' }}>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {infirmaryNurses.map((nurse, index) => (
+                          <tr key={nurse.id} style={{ backgroundColor: index % 2 === 0 ? '#f9f9f9' : 'transparent' }}>
+                            <td style={{ padding: '15px', borderBottom: '1px solid #eee' }}>
+                              <strong>{nurse.name}</strong>
+                            </td>
+                            <td style={{ padding: '15px', borderBottom: '1px solid #eee' }}>
+                              {nurse.specialization}
+                            </td>
+                            <td style={{ padding: '15px', borderBottom: '1px solid #eee' }}>
+                              {nurse.phone}
+                            </td>
+                            <td style={{ padding: '15px', borderBottom: '1px solid #eee' }}>
+                              <span style={{
+                                padding: '6px 12px',
+                                borderRadius: '6px',
+                                backgroundColor: nurse.status === 'available' ? '#4caf50' : nurse.status === 'busy' ? '#ff9800' : '#757575',
+                                color: 'white',
+                                fontSize: '14px',
+                                fontWeight: 'bold'
+                              }}>
+                                {nurse.status === 'available' ? 'Disponible' : nurse.status === 'busy' ? 'Occupé' : 'Hors service'}
+                              </span>
+                            </td>
+                            <td style={{ padding: '15px', borderBottom: '1px solid #eee' }}>
+                              {nurse.rating} ⭐
+                            </td>
+                            <td style={{ padding: '15px', borderBottom: '1px solid #eee' }}>
+                              <button
+                                onClick={() => handleEditNurse(nurse)}
+                                style={{
+                                  background: 'none',
+                                  border: 'none',
+                                  color: '#34656D',
+                                  cursor: 'pointer',
+                                  fontSize: '18px',
+                                  marginRight: '15px'
+                                }}
+                                title="Modifier"
+                              >
+                                ✏️
+                              </button>
+                              <button
+                                onClick={() => handleDeleteNurse(nurse.id)}
+                                style={{
+                                  background: 'none',
+                                  border: 'none',
+                                  color: '#f44336',
+                                  cursor: 'pointer',
+                                  fontSize: '18px'
+                                }}
+                                title="Supprimer"
+                              >
+                                🗑️
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeInfirmaryTab === 'requests' && (
+              <div>
+                <h2 style={{ color: '#34656D', marginBottom: '20px' }}>📋 Demandes d'Intervention</h2>
+
+                <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '8px', border: '1px solid #FAEAB1' }}>
+                  <div style={{ maxHeight: '600px', overflowY: 'auto' }}>
+                    {infirmaryRequests.length === 0 ? (
+                      <div style={{ textAlign: 'center', padding: '40px', color: '#666' }}>
+                        <div style={{ fontSize: '48px', marginBottom: '20px' }}>📋</div>
+                        <p>Aucune demande d'intervention pour le moment.</p>
+                      </div>
+                    ) : (
+                      infirmaryRequests.map((request, index) => (
+                        <div key={request.id} style={{
+                          padding: '20px',
+                          borderBottom: index < infirmaryRequests.length - 1 ? '1px solid #eee' : 'none',
+                          backgroundColor: index % 2 === 0 ? '#f9f9f9' : 'transparent'
+                        }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                            <div style={{ flex: 1 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '10px' }}>
+                                <h3 style={{ margin: 0, color: '#34656D' }}>{request.interventionType}</h3>
+                                <span style={{
+                                  padding: '4px 12px',
+                                  borderRadius: '15px',
+                                  fontSize: '12px',
+                                  fontWeight: 'bold',
+                                  backgroundColor: request.urgency === 'emergency' ? '#d32f2f' : request.urgency === 'high' ? '#f57c00' : '#1976d2',
+                                  color: 'white'
+                                }}>
+                                  {request.urgency === 'emergency' ? '🚨 URGENCE' : request.urgency === 'high' ? '⚠️ ÉLEVÉ' : '📋 NORMAL'}
+                                </span>
+                                <span style={{
+                                  padding: '4px 12px',
+                                  borderRadius: '15px',
+                                  fontSize: '12px',
+                                  fontWeight: 'bold',
+                                  backgroundColor: request.status === 'approved' ? '#4caf50' : request.status === 'rejected' ? '#f44336' : '#ff9800',
+                                  color: 'white'
+                                }}>
+                                  {request.status === 'approved' ? '✅ Approuvé' : request.status === 'rejected' ? '❌ Rejeté' : '⏳ En attente'}
+                                </span>
+                              </div>
+                              <div style={{ color: '#666', marginBottom: '15px' }}>
+                                <strong>Patient:</strong> {getPatientName(request.patientId)}<br />
+                                <strong>Date souhaitée:</strong> {request.modifiedDate || request.preferredDate}<br />
+                                <strong>Heure souhaitée:</strong> {request.modifiedTime || request.preferredTime}
+                              </div>
+                              {request.description && (
+                                <div style={{ color: '#666', marginBottom: '15px' }}>
+                                  <strong>Description:</strong> {request.description}
+                                </div>
+                              )}
+                            </div>
+                            {request.status === 'pending' && (
+                              <div style={{ display: 'flex', gap: '10px' }}>
+                                <button
+                                  onClick={() => {
+                                    setInterventionRequests(interventionRequests.map(r =>
+                                      r.id === request.id ? { ...r, status: 'approved', approvedAt: new Date().toISOString(), assignedNurseId: 1 } : r
+                                    ));
+                                  }}
+                                  style={{
+                                    padding: '8px 16px',
+                                    backgroundColor: '#4caf50',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    fontSize: '14px',
+                                    fontWeight: 'bold'
+                                  }}
+                                >
+                                  ✅ Approuver
+                                </button>
+                                <button
+                                  onClick={() => setEditingRequest(request)}
+                                  style={{
+                                    padding: '8px 16px',
+                                    backgroundColor: '#ff9800',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    fontSize: '14px',
+                                    fontWeight: 'bold'
+                                  }}
+                                >
+                                  ✏️ Modifier
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setInterventionRequests(interventionRequests.map(r =>
+                                      r.id === request.id ? { ...r, status: 'rejected' } : r
+                                    ));
+                                  }}
+                                  style={{
+                                    padding: '8px 16px',
+                                    backgroundColor: '#f44336',
+                                    color: 'white',
+                                    border: 'none',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    fontSize: '14px',
+                                    fontWeight: 'bold'
+                                  }}
+                                >
+                                  ❌ Rejeter
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeInfirmaryTab === 'interventions' && (
+              <div>
+                <h2 style={{ color: '#34656D', marginBottom: '20px' }}>💉 Interventions en Cours</h2>
+
+                <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '8px', border: '1px solid #FAEAB1' }}>
+                  <div style={{ maxHeight: '600px', overflowY: 'auto' }}>
+                    {infirmaryInterventions.filter(i => i.status !== 'completed').length === 0 ? (
+                      <div style={{ textAlign: 'center', padding: '40px', color: '#666' }}>
+                        <div style={{ fontSize: '48px', marginBottom: '20px' }}>💉</div>
+                        <p>Aucune intervention en cours.</p>
+                      </div>
+                    ) : (
+                      infirmaryInterventions.filter(i => i.status !== 'completed').map((intervention, index) => (
+                        <div key={intervention.id} style={{
+                          padding: '20px',
+                          borderBottom: index < infirmaryInterventions.filter(i => i.status !== 'completed').length - 1 ? '1px solid #eee' : 'none',
+                          backgroundColor: index % 2 === 0 ? '#f9f9f9' : 'transparent'
+                        }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                            <div style={{ flex: 1 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '10px' }}>
+                                <h3 style={{ margin: 0, color: '#34656D' }}>{intervention.type}</h3>
+                                <span style={{
+                                  padding: '4px 12px',
+                                  borderRadius: '15px',
+                                  fontSize: '12px',
+                                  fontWeight: 'bold',
+                                  backgroundColor: intervention.status === 'completed' ? '#4caf50' : intervention.status === 'pending' ? '#ff9800' : '#f44336',
+                                  color: 'white'
+                                }}>
+                                  {intervention.status === 'completed' ? '✅ Terminée' : intervention.status === 'pending' ? '⏳ En attente' : '❌ Annulée'}
+                                </span>
+                                <span style={{
+                                  padding: '4px 12px',
+                                  borderRadius: '15px',
+                                  fontSize: '12px',
+                                  fontWeight: 'bold',
+                                  backgroundColor: getPriorityColor(intervention.priority),
+                                  color: 'white'
+                                }}>
+                                  {intervention.priority === 'emergency' ? '🚨 Urgence' : intervention.priority === 'high' ? '⚠️ Élevé' : intervention.priority === 'medium' ? '📋 Moyen' : '📝 Faible'}
+                                </span>
+                              </div>
+                              <div style={{ color: '#666', marginBottom: '15px' }}>
+                                <strong>Patient:</strong> {getPatientName(intervention.patientId)}<br />
+                                <strong>Infirmier:</strong> {getNurseName(intervention.nurseId)}<br />
+                                <strong>Date:</strong> {intervention.date}
+                              </div>
+                              <div style={{ color: '#666' }}>
+                                <strong>Description:</strong> {intervention.description}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeInfirmaryTab === 'completed' && (
+              <div>
+                <h2 style={{ color: '#34656D', marginBottom: '20px' }}>✅ Interventions Terminées</h2>
+
+                <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '8px', border: '1px solid #FAEAB1' }}>
+                  <div style={{ maxHeight: '600px', overflowY: 'auto' }}>
+                    {completedInterventions.length === 0 ? (
+                      <div style={{ textAlign: 'center', padding: '40px', color: '#666' }}>
+                        <div style={{ fontSize: '48px', marginBottom: '20px' }}>✅</div>
+                        <p>Aucune intervention terminée.</p>
+                      </div>
+                    ) : (
+                      completedInterventions.map((intervention, index) => (
+                        <div key={intervention.id} style={{
+                          padding: '20px',
+                          borderBottom: index < completedInterventions.length - 1 ? '1px solid #eee' : 'none',
+                          backgroundColor: index % 2 === 0 ? '#f9f9f9' : 'transparent'
+                        }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                            <div style={{ flex: 1 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '10px' }}>
+                                <h3 style={{ margin: 0, color: '#34656D' }}>{intervention.type}</h3>
+                                <span style={{
+                                  padding: '4px 12px',
+                                  borderRadius: '15px',
+                                  fontSize: '12px',
+                                  fontWeight: 'bold',
+                                  backgroundColor: '#4caf50',
+                                  color: 'white'
+                                }}>
+                                  ✅ Terminée
+                                </span>
+                              </div>
+                              <div style={{ color: '#666', marginBottom: '15px' }}>
+                                <strong>Patient:</strong> {getPatientName(intervention.patientId)}<br />
+                                <strong>Infirmier:</strong> {getNurseName(intervention.nurseId)}<br />
+                                <strong>Date:</strong> {intervention.date}
+                              </div>
+                              <div style={{ color: '#666' }}>
+                                <strong>Description:</strong> {intervention.description}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Nurse CRUD Modal */}
+          {showNurseModal && (
+            <>
+              {/* Backdrop */}
+              <div
+                style={{
+                  position: 'fixed',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  backgroundColor: 'rgba(0,0,0,0.5)',
+                  zIndex: 1000,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+                onClick={() => setShowNurseModal(false)}
+              >
+                {/* Modal */}
+                <div
+                  style={{
+                    backgroundColor: 'white',
+                    borderRadius: '12px',
+                    padding: '30px',
+                    maxWidth: '500px',
+                    width: '90%',
+                    maxHeight: '80vh',
+                    overflowY: 'auto',
+                    zIndex: 1001,
+                    border: '2px solid #FAEAB1',
+                    boxShadow: '0 10px 30px rgba(0,0,0,0.3)'
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {/* Close Button */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                    <h2 style={{ color: '#34656D', margin: 0 }}>
+                      {editingNurse ? 'Modifier l\'Infirmier' : 'Ajouter un Infirmier'}
+                    </h2>
+                    <button
+                      onClick={() => setShowNurseModal(false)}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        fontSize: '24px',
+                        cursor: 'pointer',
+                        color: '#34656D',
+                        padding: '0',
+                        width: '30px',
+                        height: '30px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '5px', color: '#34656D', fontWeight: 'bold' }}>
+                        Nom complet *
+                      </label>
+                      <input
+                        type="text"
+                        value={newNurse.name || ''}
+                        onChange={(e) => setNewNurse({ ...newNurse, name: e.target.value })}
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '2px solid #FAEAB1',
+                          borderRadius: '6px',
+                          fontSize: '16px',
+                          backgroundColor: '#FAF8F1',
+                          boxSizing: 'border-box'
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '5px', color: '#34656D', fontWeight: 'bold' }}>
+                        Spécialisation *
+                      </label>
+                      <select
+                        value={newNurse.specialization || ''}
+                        onChange={(e) => setNewNurse({ ...newNurse, specialization: e.target.value })}
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '2px solid #FAEAB1',
+                          borderRadius: '6px',
+                          fontSize: '16px',
+                          backgroundColor: '#FAF8F1',
+                          boxSizing: 'border-box'
+                        }}
+                      >
+                        <option value="">Sélectionnez une spécialisation</option>
+                        <option value="general">Soins Généraux</option>
+                        <option value="pediatric">Pédiatrie</option>
+                        <option value="geriatric">Gériatrie</option>
+                        <option value="oncology">Oncologie</option>
+                        <option value="emergency">Urgences</option>
+                        <option value="home_care">Soins à Domicile</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '5px', color: '#34656D', fontWeight: 'bold' }}>
+                        Téléphone *
+                      </label>
+                      <input
+                        type="tel"
+                        value={newNurse.phone || ''}
+                        onChange={(e) => setNewNurse({ ...newNurse, phone: e.target.value })}
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '2px solid #FAEAB1',
+                          borderRadius: '6px',
+                          fontSize: '16px',
+                          backgroundColor: '#FAF8F1',
+                          boxSizing: 'border-box'
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '5px', color: '#34656D', fontWeight: 'bold' }}>
+                        Email *
+                      </label>
+                      <input
+                        type="email"
+                        value={newNurse.email || ''}
+                        onChange={(e) => setNewNurse({ ...newNurse, email: e.target.value })}
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '2px solid #FAEAB1',
+                          borderRadius: '6px',
+                          fontSize: '16px',
+                          backgroundColor: '#FAF8F1',
+                          boxSizing: 'border-box'
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '5px', color: '#34656D', fontWeight: 'bold' }}>
+                        Statut
+                      </label>
+                      <select
+                        value={newNurse.status || 'available'}
+                        onChange={(e) => setNewNurse({ ...newNurse, status: e.target.value as Nurse['status'] })}
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '2px solid #FAEAB1',
+                          borderRadius: '6px',
+                          fontSize: '16px',
+                          backgroundColor: '#FAF8F1',
+                          boxSizing: 'border-box'
+                        }}
+                      >
+                        <option value="available">Disponible</option>
+                        <option value="busy">Occupé</option>
+                        <option value="off-duty">Hors service</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '5px', color: '#34656D', fontWeight: 'bold' }}>
+                        Évaluation (1-5)
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="5"
+                        step="0.1"
+                        value={newNurse.rating || 5.0}
+                        onChange={(e) => setNewNurse({ ...newNurse, rating: parseFloat(e.target.value) })}
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '2px solid #FAEAB1',
+                          borderRadius: '6px',
+                          fontSize: '16px',
+                          backgroundColor: '#FAF8F1',
+                          boxSizing: 'border-box'
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '5px', color: '#34656D', fontWeight: 'bold' }}>
+                        Certifications
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={newNurse.certifications?.join(', ') || ''}
+                        onChange={(e) => setNewNurse({ ...newNurse, certifications: e.target.value.split(',').map(s => s.trim()) })}
+                        placeholder="Liste des certifications (séparées par des virgules)"
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '2px solid #FAEAB1',
+                          borderRadius: '6px',
+                          fontSize: '16px',
+                          backgroundColor: '#FAF8F1',
+                          boxSizing: 'border-box',
+                          resize: 'vertical'
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '15px', justifyContent: 'flex-end', marginTop: '20px' }}>
+                    <button
+                      onClick={() => setShowNurseModal(false)}
+                      style={{
+                        padding: '12px 20px',
+                        backgroundColor: '#f5f5f5',
+                        color: '#34656D',
+                        border: '1px solid #FAEAB1',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                        fontSize: '16px'
+                      }}
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      onClick={editingNurse ? handleUpdateNurse : handleAddNurse}
+                      style={{
+                        padding: '12px 20px',
+                        backgroundColor: '#34656D',
+                        color: '#FAEAB1',
+                        border: 'none',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                        fontSize: '16px',
+                        fontWeight: 'bold'
+                      }}
+                    >
+                      {editingNurse ? 'Modifier' : 'Ajouter'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ backgroundColor: '#FAF8F1', minHeight: '100vh', color: '#34656D', display: 'flex' }}>
@@ -401,6 +1411,21 @@ const Dashboard: React.FC = () => {
             }}
           >
             📊 {t('analytics')}
+          </button>
+          <button
+            onClick={() => setActiveTab('account')}
+            style={{
+              padding: '12px 20px',
+              backgroundColor: activeTab === 'account' ? '#FAEAB1' : 'transparent',
+              color: activeTab === 'account' ? '#34656D' : '#FAEAB1',
+              border: 'none',
+              borderRadius: '5px',
+              cursor: 'pointer',
+              textAlign: 'left',
+              fontSize: '16px'
+            }}
+          >
+            ⚙️ Modifier les infos du compte
           </button>
         </div>
       </div>
@@ -1002,6 +2027,171 @@ const Dashboard: React.FC = () => {
                 )}
               </div>
             )}
+
+            {activeInfirmaryTab === 'account' && (
+              <div>
+                <h2 style={{ color: '#34656D', marginBottom: '20px' }}>⚙️ Modifier les infos du compte</h2>
+
+                <div style={{ backgroundColor: 'white', padding: '30px', borderRadius: '8px', border: '1px solid #FAEAB1', maxWidth: '600px' }}>
+                  <h3 style={{ color: '#34656D', marginBottom: '20px' }}>Informations de l'Infirmerie</h3>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', color: '#34656D', fontWeight: 'bold', fontSize: '16px' }}>
+                        Nom de l'Infirmerie
+                      </label>
+                      <input
+                        type="text"
+                        value={infirmaryInfo.name}
+                        onChange={(e) => setInfirmaryInfo({ ...infirmaryInfo, name: e.target.value })}
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '2px solid #FAEAB1',
+                          borderRadius: '6px',
+                          fontSize: '16px',
+                          backgroundColor: '#FAF8F1',
+                          boxSizing: 'border-box'
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', color: '#34656D', fontWeight: 'bold', fontSize: '16px' }}>
+                        Localisation
+                      </label>
+                      <input
+                        type="text"
+                        value={infirmaryInfo.location}
+                        onChange={(e) => setInfirmaryInfo({ ...infirmaryInfo, location: e.target.value })}
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '2px solid #FAEAB1',
+                          borderRadius: '6px',
+                          fontSize: '16px',
+                          backgroundColor: '#FAF8F1',
+                          boxSizing: 'border-box'
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', color: '#34656D', fontWeight: 'bold', fontSize: '16px' }}>
+                        Téléphone
+                      </label>
+                      <input
+                        type="tel"
+                        value={infirmaryInfo.phone}
+                        onChange={(e) => setInfirmaryInfo({ ...infirmaryInfo, phone: e.target.value })}
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '2px solid #FAEAB1',
+                          borderRadius: '6px',
+                          fontSize: '16px',
+                          backgroundColor: '#FAF8F1',
+                          boxSizing: 'border-box'
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', color: '#34656D', fontWeight: 'bold', fontSize: '16px' }}>
+                        Email
+                      </label>
+                      <input
+                        type="email"
+                        value={infirmaryInfo.email}
+                        onChange={(e) => setInfirmaryInfo({ ...infirmaryInfo, email: e.target.value })}
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '2px solid #FAEAB1',
+                          borderRadius: '6px',
+                          fontSize: '16px',
+                          backgroundColor: '#FAF8F1',
+                          boxSizing: 'border-box'
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', color: '#34656D', fontWeight: 'bold', fontSize: '16px' }}>
+                        Capacité Totale
+                      </label>
+                      <input
+                        type="number"
+                        value={infirmaryInfo.capacity}
+                        onChange={(e) => setInfirmaryInfo({ ...infirmaryInfo, capacity: parseInt(e.target.value) || 1 })}
+                        min="1"
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '2px solid #FAEAB1',
+                          borderRadius: '6px',
+                          fontSize: '16px',
+                          backgroundColor: '#FAF8F1',
+                          boxSizing: 'border-box'
+                        }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', marginBottom: '8px', color: '#34656D', fontWeight: 'bold', fontSize: '16px' }}>
+                        Description
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={infirmaryInfo.description}
+                        onChange={(e) => setInfirmaryInfo({ ...infirmaryInfo, description: e.target.value })}
+                        style={{
+                          width: '100%',
+                          padding: '12px',
+                          border: '2px solid #FAEAB1',
+                          borderRadius: '6px',
+                          fontSize: '16px',
+                          backgroundColor: '#FAF8F1',
+                          boxSizing: 'border-box',
+                          resize: 'vertical'
+                        }}
+                      />
+                    </div>
+
+                    <div style={{ display: 'flex', gap: '15px', justifyContent: 'flex-end', marginTop: '20px' }}>
+                      <button
+                        style={{
+                          padding: '12px 24px',
+                          backgroundColor: '#f5f5f5',
+                          color: '#34656D',
+                          border: '1px solid #FAEAB1',
+                          borderRadius: '6px',
+                          cursor: 'pointer',
+                          fontSize: '16px'
+                        }}
+                      >
+                        Annuler
+                      </button>
+                      <button
+                        onClick={handleSaveInfirmaryInfo}
+                        style={{
+                          padding: '12px 24px',
+                          backgroundColor: '#34656D',
+                          color: '#FAEAB1',
+                          border: 'none',
+                          borderRadius: '6px',
+                          cursor: 'pointer',
+                          fontSize: '16px',
+                          fontWeight: 'bold'
+                        }}
+                      >
+                        Sauvegarder les Modifications
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -1493,7 +2683,7 @@ const Dashboard: React.FC = () => {
         {activeTab === 'analytics' && (
           <div>
             <h2 style={{ color: '#34656D' }}>Analytics Dashboard</h2>
-            
+
             <div style={{ padding: '20px' }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px', marginBottom: '30px' }}>
                 <div style={{ backgroundColor: '#e8f5e8', padding: '20px', borderRadius: '8px', textAlign: 'center' }}>
@@ -1559,6 +2749,171 @@ const Dashboard: React.FC = () => {
                       </strong>
                     </div>
                   </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'account' && (
+          <div>
+            <h2 style={{ color: '#34656D', marginBottom: '20px' }}>⚙️ Modifier les infos du compte</h2>
+
+            <div style={{ backgroundColor: 'white', padding: '30px', borderRadius: '8px', border: '1px solid #FAEAB1', maxWidth: '600px' }}>
+              <h3 style={{ color: '#34656D', marginBottom: '20px' }}>Informations de l'Infirmerie</h3>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                <div>
+                  <label style={{ display: 'block', marginBottom: '8px', color: '#34656D', fontWeight: 'bold', fontSize: '16px' }}>
+                    Nom de l'Infirmerie
+                  </label>
+                  <input
+                    type="text"
+                    value={infirmaryInfo.name}
+                    onChange={(e) => setInfirmaryInfo({ ...infirmaryInfo, name: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #FAEAB1',
+                      borderRadius: '6px',
+                      fontSize: '16px',
+                      backgroundColor: '#FAF8F1',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: '8px', color: '#34656D', fontWeight: 'bold', fontSize: '16px' }}>
+                    Localisation
+                  </label>
+                  <input
+                    type="text"
+                    value={infirmaryInfo.location}
+                    onChange={(e) => setInfirmaryInfo({ ...infirmaryInfo, location: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #FAEAB1',
+                      borderRadius: '6px',
+                      fontSize: '16px',
+                      backgroundColor: '#FAF8F1',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: '8px', color: '#34656D', fontWeight: 'bold', fontSize: '16px' }}>
+                    Téléphone
+                  </label>
+                  <input
+                    type="tel"
+                    value={infirmaryInfo.phone}
+                    onChange={(e) => setInfirmaryInfo({ ...infirmaryInfo, phone: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #FAEAB1',
+                      borderRadius: '6px',
+                      fontSize: '16px',
+                      backgroundColor: '#FAF8F1',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: '8px', color: '#34656D', fontWeight: 'bold', fontSize: '16px' }}>
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    value={infirmaryInfo.email}
+                    onChange={(e) => setInfirmaryInfo({ ...infirmaryInfo, email: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #FAEAB1',
+                      borderRadius: '6px',
+                      fontSize: '16px',
+                      backgroundColor: '#FAF8F1',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: '8px', color: '#34656D', fontWeight: 'bold', fontSize: '16px' }}>
+                    Capacité Totale
+                  </label>
+                  <input
+                    type="number"
+                    value={infirmaryInfo.capacity}
+                    onChange={(e) => setInfirmaryInfo({ ...infirmaryInfo, capacity: parseInt(e.target.value) || 1 })}
+                    min="1"
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #FAEAB1',
+                      borderRadius: '6px',
+                      fontSize: '16px',
+                      backgroundColor: '#FAF8F1',
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', marginBottom: '8px', color: '#34656D', fontWeight: 'bold', fontSize: '16px' }}>
+                    Description
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={infirmaryInfo.description}
+                    onChange={(e) => setInfirmaryInfo({ ...infirmaryInfo, description: e.target.value })}
+                    style={{
+                      width: '100%',
+                      padding: '12px',
+                      border: '2px solid #FAEAB1',
+                      borderRadius: '6px',
+                      fontSize: '16px',
+                      backgroundColor: '#FAF8F1',
+                      boxSizing: 'border-box',
+                      resize: 'vertical'
+                    }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', gap: '15px', justifyContent: 'flex-end', marginTop: '20px' }}>
+                  <button
+                    style={{
+                      padding: '12px 24px',
+                      backgroundColor: '#f5f5f5',
+                      color: '#34656D',
+                      border: '1px solid #FAEAB1',
+                      borderRadius: '6px',
+                      cursor: 'pointer',
+                      fontSize: '16px'
+                    }}
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    onClick={handleSaveInfirmaryInfo}
+                    style={{
+                      padding: '12px 24px',
+                      backgroundColor: '#34656D',
+                      color: '#FAEAB1',
+                      border: 'none',
+                      borderRadius: '6px',
+                      cursor: 'pointer',
+                      fontSize: '16px',
+                      fontWeight: 'bold'
+                    }}
+                  >
+                    Sauvegarder les Modifications
+                  </button>
                 </div>
               </div>
             </div>

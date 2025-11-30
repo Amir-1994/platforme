@@ -4,13 +4,22 @@ import { useNavigate } from 'react-router-dom';
 const Login: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [userType, setUserType] = useState<'infirmary' | 'nurse' | 'patient'>('patient');
   const navigate = useNavigate();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     // Simple validation - in real app, you'd check against a backend
     if (email && password) {
-      navigate('/dashboard');
+      // Store user type and navigate
+      localStorage.setItem('userType', userType);
+      if (userType === 'infirmary') {
+        navigate('/dashboard/infirmary');
+      } else if (userType === 'nurse') {
+        navigate('/dashboard/nurse');
+      } else {
+        navigate('/patient');
+      }
     }
   };
 
@@ -139,6 +148,40 @@ const Login: React.FC = () => {
             />
           </div>
 
+          <div style={{ marginBottom: '20px' }}>
+            <label style={{
+              display: 'block',
+              marginBottom: '8px',
+              color: '#34656D',
+              fontWeight: 'bold',
+              fontSize: '16px'
+            }}>
+              Type de compte
+            </label>
+            <select
+              value={userType}
+              onChange={(e) => setUserType(e.target.value as 'infirmary' | 'nurse' | 'patient')}
+              style={{
+                width: '100%',
+                padding: '14px 16px',
+                fontSize: '16px',
+                border: '2px solid #FAEAB1',
+                borderRadius: '8px',
+                outline: 'none',
+                boxSizing: 'border-box',
+                backgroundColor: '#FAF8F1',
+                transition: 'border-color 0.3s ease',
+                cursor: 'pointer'
+              }}
+              onFocus={(e) => e.target.style.borderColor = '#34656D'}
+              onBlur={(e) => e.target.style.borderColor = '#FAEAB1'}
+            >
+              <option value="patient">👤 Patient - Recherche et réservation de soins</option>
+              <option value="nurse">👩‍⚕️ Infirmier - Interventions et suivi patients</option>
+              <option value="infirmary">🏥 Infirmerie - Gestion des soins et personnel</option>
+            </select>
+          </div>
+
           <button
             type="submit"
             style={{
@@ -195,6 +238,7 @@ const Login: React.FC = () => {
           <div style={{ textAlign: 'center' }}>
             <button
               type="button"
+              onClick={() => navigate('/register')}
               style={{
                 backgroundColor: '#FAEAB1',
                 color: '#34656D',
@@ -258,6 +302,8 @@ const Login: React.FC = () => {
           Cliquez sur le lien ci-dessus pour accéder directement à la liste des infirmiers
         </p>
       </div>
+
+
     </div>
   );
 };

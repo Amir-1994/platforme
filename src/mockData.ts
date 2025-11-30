@@ -143,7 +143,7 @@ export const mockNurses: Nurse[] = [
     phone: '+216-71-234-567',
     email: 'sarah.connor@hospital.tn',
     status: 'available',
-    rating: 4.8,
+    rating: 5,
     certifications: ['RN', 'CPR', 'First Aid'],
     currentLocation: { lat: 36.8065, lng: 10.1815 }
   },
@@ -155,7 +155,7 @@ export const mockNurses: Nurse[] = [
     phone: '+216-71-234-568',
     email: 'mike.johnson@hospital.tn',
     status: 'busy',
-    rating: 4.9,
+    rating: 5,
     certifications: ['RN', 'ICU Specialist', 'ACLS'],
     currentLocation: { lat: 36.8165, lng: 10.1915 }
   },
